@@ -176,13 +176,25 @@ class BitgetService {
         }
     }
 
-    async convertCurrency(fromCoin, toCoin, amount) {
+    async getQuotedPrice(fromCoin, toCoin, fromCoinSize) {\n        try {\n            const requestPath = \u0027/api/v2/convert/quoted-price\u0027;\n            const body = JSON.stringify({\n                fromCoin,\n                toCoin,\n                fromCoinSize: fromCoinSize.toString()\n            });\n            const headers = this._getHeaders(\u0027POST\u0027, requestPath, body);\n\n            console.log(`\uD83D\uDCCB Getting quoted price for ${fromCoinSize} ${fromCoin} to ${toCoin}...`);\n            console.log(`\uD83D\uDCCB Quoted price request path: ${requestPath}`);\n            console.log(`\uD83D\uDCCB Quoted price request body:`, body);\n\n            if (this.api_key === \"YOUR_BITGET_API_KEY\") {\n                console.log(\"⚠️  Using placeholder API credentials. Replace with real Bitget API credentials in .env file.\");\n                const simulatedCnvtPrice = (parseFloat(fromCoinSize) * 0.99).toFixed(8); // Simulate a price\n                console.log(`\uD83C\uDFAD Simulated quoted price: ${simulatedCnvtPrice}`);\n                return {\n                    code: \u002700000\u0027,\n                    data: {\n                        cnvtPrice: simulatedCnvtPrice,\n                        toCoinSize: (parseFloat(fromCoinSize) * 0.99).toFixed(8)\n                    }\n                };\n            }\n\n            const response = await axios.post(`${this.base_url}${requestPath}`, body, { headers });\n            console.log(`\u2705 Quoted price API response:`, JSON.stringify(response.data, null, 2));\n            return response.data;\n\n        } catch (error) {\n            console.error(\u0027\u274C Error getting quoted price:\u0027, error.response?.data || error.message);\n            throw new Error(`Failed to get quoted price: ${error.response?.data?.msg || error.message}`);\n        }\n    }\n\n    async convertCurrency(fromCoin, toCoin, amount) {
         try {
+            // Step 1: Get quoted price
+            console.log(`💱 Getting quoted price for ${amount} ${fromCoin} to ${toCoin}...`);
+            const quotedPriceResponse = await this.getQuotedPrice(fromCoin, toCoin, amount);
+
+            if (quotedPriceResponse.code !== '00000' || !quotedPriceResponse.data) {
+                throw new Error(`Failed to get quoted price: ${quotedPriceResponse.msg || 'Unknown error'}`);
+            }
+
+            const cnvtPrice = quotedPriceResponse.data.cnvtPrice;
+            console.log(`✅ Quoted price obtained: ${cnvtPrice}`);
+
             const requestPath = '/api/v2/convert/trade';
             const body = JSON.stringify({
                 fromCoin,
                 toCoin,
-                amount: amount.toString()
+                fromCoinSize: amount.toString(),
+                cnvtPrice: cnvtPrice
             });
             const headers = this._getHeaders('POST', requestPath, body);
             
