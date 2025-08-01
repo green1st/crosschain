@@ -186,7 +186,7 @@ class XRPLService {
                 TransactionType: "Payment",
                 Account: wallet.classicAddress,
                 Amount: {
-                    currency: "RLUSD",
+                    currency: "524C555344000000000000000000000000000000",
                     value: amount.toString(),
                     issuer: this.rlusdIssuer
                 },
