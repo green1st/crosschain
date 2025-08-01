@@ -386,7 +386,7 @@ app.post('/api/xrpl/account-info', async (req, res) => {
         // Find RLUSD balance
         let rlusdBalance = "0";
         const rlusdLine = accountLines.result.lines.find(line => 
-            line.currency === "RLUSD" && line.account === xrplService.rlusdIssuer
+            line.currency === "524C555344000000000000000000000000000000" && line.account === xrplService.rlusdIssuer
         );
         
         if (rlusdLine) {
@@ -394,16 +394,11 @@ app.post('/api/xrpl/account-info', async (req, res) => {
             console.log(`✅ Found RLUSD trust line with balance: ${rlusdBalance}`);
         } else {
             console.log(`❌ No RLUSD trust line found for issuer: ${xrplService.rlusdIssuer}`);
-            console.log(`🔍 Looking for any RLUSD currency...`);
-            
-            // Try to find any RLUSD currency regardless of issuer
-            const anyRlusdLine = accountLines.result.lines.find(line => 
-                line.currency === "RLUSD"
-            );
-            
+            // Fallback: Check for any RLUSD trust line if the specific issuer is not found
+            const anyRlusdLine = accountLines.result.lines.find(line => line.currency === "RLUSD");
             if (anyRlusdLine) {
-                console.log(`⚠️  Found RLUSD with different issuer: ${anyRlusdLine.account}`);
                 rlusdBalance = anyRlusdLine.balance;
+                console.log(`⚠️  Found RLUSD with a different issuer (${anyRlusdLine.account}), using its balance: ${rlusdBalance}`);
             }
         }
         
