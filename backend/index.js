@@ -178,7 +178,7 @@ class BitgetService {
 
     async convertCurrency(fromCoin, toCoin, amount) {
         try {
-            const requestPath = '/api/spot/v1/convert';
+            const requestPath = '/api/v2/convert/trade';
             const body = JSON.stringify({
                 fromCoin,
                 toCoin,
