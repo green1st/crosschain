@@ -148,7 +148,7 @@ class XRPLService {
     constructor() {
         this.network = process.env.XRPL_NETWORK || 'mainnet';
         this.websocketUrl = process.env.XRPL_WEBSOCKET_URL || 'wss://xrplcluster.com/';
-        this.rlusdIssuer = process.env.RLUSD_ISSUER || 'rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH';
+        this.rlusdIssuer = process.env.RLUSD_ISSUER || 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De';
         this.client = null;
     }
 
@@ -371,6 +371,18 @@ app.post('/api/xrpl/account-info', async (req, res) => {
             account: address
         });
         
+        console.log(`🔍 Found ${accountLines.result.lines.length} trust lines`);
+        
+        // Debug: Log all trust lines
+        accountLines.result.lines.forEach((line, index) => {
+            console.log(`📋 Trust line ${index + 1}:`, {
+                currency: line.currency,
+                account: line.account,
+                balance: line.balance,
+                limit: line.limit
+            });
+        });
+        
         // Find RLUSD balance
         let rlusdBalance = "0";
         const rlusdLine = accountLines.result.lines.find(line => 
@@ -379,9 +391,23 @@ app.post('/api/xrpl/account-info', async (req, res) => {
         
         if (rlusdLine) {
             rlusdBalance = rlusdLine.balance;
+            console.log(`✅ Found RLUSD trust line with balance: ${rlusdBalance}`);
+        } else {
+            console.log(`❌ No RLUSD trust line found for issuer: ${xrplService.rlusdIssuer}`);
+            console.log(`🔍 Looking for any RLUSD currency...`);
+            
+            // Try to find any RLUSD currency regardless of issuer
+            const anyRlusdLine = accountLines.result.lines.find(line => 
+                line.currency === "RLUSD"
+            );
+            
+            if (anyRlusdLine) {
+                console.log(`⚠️  Found RLUSD with different issuer: ${anyRlusdLine.account}`);
+                rlusdBalance = anyRlusdLine.balance;
+            }
         }
         
-        console.log(`💰 RLUSD Balance: ${rlusdBalance}`);
+        console.log(`💰 Final RLUSD Balance: ${rlusdBalance}`);
         
         await xrplService.disconnect();
         
