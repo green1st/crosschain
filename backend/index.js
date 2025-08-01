@@ -51,14 +51,14 @@ class BitgetService {
             
             console.log(`🏦 Getting deposit address for ${coin} on ${chain}...`);
             
-            // Check if API credentials are placeholder
-            if (this.api_key === "YOUR_BITGET_API_KEY") {
-                console.log("⚠️  Using placeholder API credentials. Replace with real Bitget API credentials in .env file.");
+            // Hardcoded Bitget deposit address and tag for RLUSD
+            if (coin === 'RLUSD' && chain === 'XRPL') {
+                console.log("✅ Using hardcoded Bitget deposit address for RLUSD.");
                 return { 
                     code: '00000', 
                     data: { 
-                        address: 'rBitgetDepositAddressForRLUSD123456789',
-                        tag: '12345'
+                        address: 'rGDreBvnHrX1get7na3J4oowN19ny4GzFn',
+                        tag: '102717160'
                     } 
                 };
             }
