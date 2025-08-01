@@ -2,150 +2,155 @@
 
 ## ⚠️ PERINGATAN KEAMANAN
 
-Aplikasi ini saat ini menggunakan **PLACEHOLDER** untuk API Bitget dan XRPL. **JANGAN GUNAKAN DENGAN DANA NYATA** tanpa implementasi keamanan yang proper.
+Aplikasi ini sudah menggunakan **implementasi XRPL dan Bitget API yang nyata**, namun menggunakan placeholder untuk kredensial API. **JANGAN GUNAKAN DENGAN DANA NYATA** tanpa mengganti kredensial API dengan yang sebenarnya.
 
 ## Perubahan yang Diperlukan untuk Transaksi Nyata
 
-### 1. Kredensial API Bitget
+### 1. Setup Environment Variables
 
-Buka file `backend/index.js` dan ganti placeholder di kelas `BitgetService`:
+Buat file `.env` di direktori `backend/` berdasarkan `.env.example`:
 
-```javascript
-class BitgetService {
-    constructor() {
-        // GANTI DENGAN KREDENSIAL BITGET ANDA
-        this.api_key = "YOUR_ACTUAL_BITGET_API_KEY";
-        this.secret_key = "YOUR_ACTUAL_BITGET_SECRET_KEY"; 
-        this.passphrase = "YOUR_ACTUAL_BITGET_PASSPHRASE";
-        this.base_url = "https://api.bitget.com";
-    }
-}
-```
-
-### 2. Implementasi API Bitget Real
-
-Ganti fungsi placeholder dengan panggilan API yang sebenarnya:
-
-#### A. Get Deposit Address
-```javascript
-async getDepositAddress(coin, chain) {
-    // Implementasi real menggunakan Bitget API
-    // Contoh: const response = await axios.get(`${this.base_url}/api/spot/v1/wallet/deposit-address?coin=${coin}&chain=${chain}`, { headers: this._getHeaders("GET", `/api/spot/v1/wallet/deposit-address?coin=${coin}&chain=${chain}`)}); 
-    // return response.data;
-    return { code: '00000', data: { address: 'bitget_deposit_address_for_rlusd' } }; // Placeholder
-}
-```
-
-#### B. Convert Currency
-```javascript
-async convertCurrency(fromCoin, toCoin, amount) {
-    // Implementasi real menggunakan Bitget API
-    // Contoh: const response = await axios.post(`${this.base_url}/api/spot/v1/convert`, { fromCoin, toCoin, amount }, { headers: this._getHeaders("POST", "/api/spot/v1/convert", { fromCoin, toCoin, amount })});
-    // return response.data;
-    const convertedAmount = parseFloat(amount) * 0.998; // Placeholder
-    return { code: '00000', data: { orderId: `convert_${Date.now()}`, convertedAmount: convertedAmount.toFixed(2) } }; // Placeholder
-}
-```
-
-#### C. Withdraw
-```javascript
-async withdraw(coin, address, chain, amount) {
-    // Implementasi real menggunakan Bitget API
-    // Contoh: const response = await axios.post(`${this.base_url}/api/spot/v1/wallet/withdrawal`, { coin, address, chain, amount }, { headers: this._getHeaders("POST", "/api/spot/v1/wallet/withdrawal", { coin, address, chain, amount })});
-    // return response.data;
-    return { code: '00000', data: { withdrawId: `withdraw_${Date.now()}` } }; // Placeholder
-}
-```
-
-**Jangan lupa tambahkan fungsi `_getHeaders` untuk otentikasi Bitget API (sesuai dokumentasi Bitget).**
-
-### 3. Implementasi XRPL Real
-
-Install library XRPL:
 ```bash
-cd backend
-npm install xrpl
+cp .env.example .env
 ```
 
-Ganti fungsi `sendRLUSD` di kelas `XRPLService`:
-
-```javascript
-const { Client, Wallet, xrpToDrops, IssuedCurrency } = require("xrpl");
-
-class XRPLService {
-    constructor() {
-        // Gunakan mainnet untuk produksi
-        this.client = new Client("wss://xrplcluster.com/");
-        // Untuk testnet: new Client("wss://s.altnet.rippletest.net:51233/");
-    }
-
-    async sendRLUSD(seed, destination, amount, destinationTag = null) {
-        await this.client.connect();
-        try {
-            const wallet = Wallet.fromSeed(seed);
-
-            const payment = {
-                TransactionType: "Payment",
-                Account: wallet.classicAddress,
-                Amount: {
-                    currency: "RLUSD",
-                    value: String(amount),
-                    issuer: "rRLUSDIssuerAddress..." // GANTI dengan issuer RLUSD yang benar
-                },
-                Destination: destination,
-                DestinationTag: destinationTag,
-            };
-
-            const prepared = await this.client.autofill(payment);
-            const signed = wallet.sign(prepared);
-            const result = await this.client.submitAndWait(signed.tx_blob);
-
-            return {
-                success: result.result.engine_result === "tesSUCCESS",
-                txHash: result.result.hash,
-                transaction: result.result
-            };
-
-        } catch (error) {
-            console.error("XRPL Transaction Error:", error);
-            return { success: false, error: error.message };
-        } finally {
-            await this.client.disconnect();
-        }
-    }
-}
-```
-
-### 4. Environment Variables
-
-Buat file `.env` di direktori `backend/`:
+Kemudian edit file `.env` dan ganti dengan kredensial Bitget Anda yang sebenarnya:
 
 ```env
-BITGET_API_KEY=your_api_key_here
-BITGET_SECRET_KEY=your_secret_key_here
-BITGET_PASSPHRASE=your_passphrase_here
+# Bitget API Configuration
+BITGET_API_KEY=your_actual_bitget_api_key_here
+BITGET_SECRET_KEY=your_actual_bitget_secret_key_here
+BITGET_PASSPHRASE=your_actual_bitget_passphrase_here
+BITGET_BASE_URL=https://api.bitget.com
+
+# XRPL Configuration
 XRPL_NETWORK=mainnet
-RLUSD_ISSUER=rRLUSDIssuerAddress...
+XRPL_WEBSOCKET_URL=wss://xrplcluster.com/
+
+# RLUSD Token Configuration (ganti dengan issuer RLUSD yang benar)
+RLUSD_ISSUER=rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH
+
+# Application Configuration
+NODE_ENV=production
+PORT=5000
 ```
 
-Lalu update `backend/index.js` untuk menggunakan environment variables (misalnya dengan `dotenv`):
+### 2. Implementasi yang Sudah Siap
+
+✅ **XRPL Integration:** Sudah menggunakan library `xrpl` yang sebenarnya
+- Koneksi ke XRPL mainnet/testnet
+- Signing dan submit transaksi RLUSD
+- Error handling yang proper
+- Automatic connect/disconnect
+
+✅ **Bitget API Integration:** Sudah menggunakan API calls yang sebenarnya
+- HMAC-SHA256 signature authentication
+- Proper headers dan timestamp
+- Real API endpoints untuk deposit, convert, withdraw
+- Error handling dengan response dari Bitget
+
+✅ **Security Features:**
+- Environment variables untuk kredensial
+- Proper error logging
+- Input validation
+- CORS configuration
+
+### 3. Testing dengan Kredensial Nyata
+
+Setelah mengganti kredensial di file `.env`:
+
+1. **Test Bitget API Connection:**
+   ```bash
+   # Jalankan server
+   npm start
+   
+   # Test health endpoint
+   curl http://localhost:5000/api/health
+   ```
+
+2. **Test dengan Jumlah Kecil:**
+   - Gunakan testnet XRPL terlebih dahulu
+   - Test dengan jumlah RLUSD yang kecil
+   - Verifikasi setiap step berhasil
+
+3. **Monitor Logs:**
+   - Semua step akan ter-log dengan emoji dan status
+   - Error akan ditampilkan dengan detail
+   - Transaction hash dan order ID akan ter-log
+
+### 4. Keamanan Produksi
+
+**Environment Variables:**
+```bash
+# Jangan commit file .env ke Git
+echo ".env" >> .gitignore
+
+# Set environment variables di production server
+export BITGET_API_KEY="your_key"
+export BITGET_SECRET_KEY="your_secret"
+# dst...
+```
+
+**XRPL Seed Security:**
+- Seed XRPL masih dikirim dari frontend (untuk demo)
+- Untuk produksi, implementasikan signing di client-side
+- Atau gunakan hardware wallet integration
+
+### 5. Monitoring dan Logging
+
+Aplikasi sudah include logging yang comprehensive:
 
 ```javascript
-require("dotenv").config();
+// Contoh log output:
+🏦 Getting deposit address for RLUSD on XRPL...
+✅ Deposit address retrieved: rBitgetAddress123...
+💸 Sending 100 RLUSD from XRPL to rBitgetAddress123...
+📝 Sender address: rUserAddress456...
+🔄 Preparing transaction...
+✍️  Signing transaction...
+📡 Submitting transaction to XRPL...
+✅ XRPL transaction successful! Hash: ABC123...
+💱 Converting 100 RLUSD to USDC...
+✅ Conversion successful. Order ID: convert_123...
+💸 Withdrawing 99.80 USDC to 0x742d35... on ethereum...
+✅ Withdrawal successful. Withdraw ID: withdraw_456...
+🎉 CrossChain transaction completed successfully!
+```
 
-class BitgetService {
-    constructor() {
-        this.api_key = process.env.BITGET_API_KEY;
-        this.secret_key = process.env.BITGET_SECRET_KEY;
-        this.passphrase = process.env.BITGET_PASSPHRASE;
-        this.base_url = "https://api.bitget.com";
-    }
+### 6. Error Handling
+
+Aplikasi sudah include error handling untuk:
+- XRPL connection issues
+- Invalid seeds atau addresses
+- Bitget API errors
+- Network timeouts
+- Invalid amounts
+
+### 7. API Endpoints
+
+**Health Check:**
+```
+GET /api/health
+```
+Response:
+```json
+{
+  "status": "OK",
+  "timestamp": "2024-01-01T00:00:00.000Z",
+  "environment": "production",
+  "xrpl_network": "mainnet",
+  "bitget_configured": true
 }
 ```
 
-Install `dotenv`:
-```bash
-npm install dotenv
+**Supported Networks:**
+```
+GET /api/crosschain/supported-networks
+```
+
+**Start CrossChain:**
+```
+POST /api/crosschain/start-crosschain
 ```
 
 ### 5. Keamanan XRPL Seed

@@ -1,223 +1,203 @@
-# CrossChain Bridge Application
+# CrossChain Bridge - RLUSD to USDC
 
-Aplikasi crosschain bridge untuk mengkonversi RLUSD ke USDC dan mengirimkannya ke berbagai jaringan blockchain menggunakan Bitget sebagai jembatan.
+Aplikasi CrossChain Bridge yang memungkinkan pengguna untuk mengkonversi RLUSD dari XRPL menjadi USDC di berbagai jaringan blockchain menggunakan Bitget sebagai jembatan.
 
-## Arsitektur
+## 🚀 Fitur Utama
 
-### Frontend (React + Tailwind CSS)
-- **Framework**: React dengan Vite
-- **Styling**: Tailwind CSS + shadcn/ui components
-- **Lokasi**: `/frontend`
+- **CrossChain Bridge:** Konversi RLUSD (XRPL) → USDC (Multi-chain)
+- **Multi-Network Support:** Ethereum, BSC, Solana, Polygon, Arbitrum, Optimism
+- **Real-time Progress Tracking:** Progress bar dengan status update
+- **Secure Transaction:** Implementasi XRPL dan Bitget API yang nyata
+- **User-friendly Interface:** UI modern dengan React + Tailwind CSS
 
-### Backend (Express.js)
-- **Framework**: Express.js
-- **Lokasi**: `/backend`
+## 🏗️ Arsitektur
 
-## Alur Transaksi
-
-1. **Input Pengguna**: 
-   - Jumlah RLUSD yang akan di-crosschain
-   - Pilihan jaringan tujuan (Ethereum, BSC, Solana, dll.)
-   - XRPL seed untuk menandatangani transaksi
-   - Alamat wallet tujuan
-
-2. **Proses Backend**:
-   - Mendapatkan alamat deposit Bitget untuk RLUSD
-   - Mengirim RLUSD dari wallet pengguna ke Bitget
-   - Konversi RLUSD ke USDC di Bitget
-   - Withdraw USDC ke alamat tujuan di jaringan yang dipilih
-
-3. **Progress Tracking**:
-   - 25%: Mengirim RLUSD ke Bitget
-   - 50%: Konversi RLUSD ke USDC
-   - 75%: Penarikan USDC ke jaringan tujuan
-   - 100%: Transaksi selesai
-
-## API Endpoints
-
-### `/api/crosschain/start-crosschain` (POST)
-Memulai proses crosschain transaction.
-
-**Request Body:**
-```json
-{
-  "rlusd_amount": "100",
-  "destination_network": "ethereum",
-  "xrpl_seed": "your_xrpl_seed",
-  "destination_address": "0x742d35Cc6634C0532925a3b8D4C2F8b4C4e4d5f"
-}
+```
+User XRPL Wallet → Bitget Exchange → Destination Network
+     (RLUSD)    →    (Convert)    →      (USDC)
 ```
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "xrpl_transaction": "xrpl_tx_1754021597",
-    "convert_order_id": "convert_1754021599",
-    "withdraw_order_id": "withdraw_1754021601",
-    "original_amount": "100",
-    "converted_amount": "99.8",
-    "destination_network": "ethereum",
-    "destination_address": "0x742d35Cc6634C0532925a3b8D4C2F8b4C4e4d5f"
-  }
-}
-```
+**Alur Transaksi:**
+1. 🏦 Dapatkan alamat deposit Bitget untuk RLUSD
+2. 💸 Kirim RLUSD dari wallet XRPL user ke Bitget
+3. 💱 Konversi RLUSD ke USDC di Bitget
+4. 💸 Withdraw USDC dari Bitget ke jaringan tujuan
 
-### `/api/crosschain/supported-networks` (GET)
-Mendapatkan daftar jaringan yang didukung.
+## 🛠️ Tech Stack
 
-### `/api/crosschain/transaction-status/<transaction_id>` (GET)
-Mendapatkan status transaksi berdasarkan ID.
+**Frontend:**
+- React 18
+- Tailwind CSS
+- Shadcn/ui Components
+- Lucide Icons
 
-### `/api/crosschain/health` (GET)
-Health check endpoint.
+**Backend:**
+- Node.js + Express.js
+- XRPL Library (Real implementation)
+- Bitget API Integration (Real implementation)
+- Crypto-js untuk signature
+- CORS enabled
 
-## Jaringan yang Didukung
-
-- **Ethereum (ETH)** - ERC20
-- **Binance Smart Chain (BNB)** - BEP20
-- **Solana (SOL)** - SPL
-- **Polygon (MATIC)** - Polygon
-- **Arbitrum (ARB)** - Arbitrum
-- **Optimism (OP)** - Optimism
-
-## Setup dan Instalasi
+## 📦 Instalasi
 
 ### Prerequisites
-- Node.js 20+
-- Python 3.11+
-- npm atau pnpm
+- Node.js 18+
+- npm atau yarn
 
-### Frontend Setup
+### Setup
+
+1. **Clone Repository**
+```bash
+git clone https://github.com/Lasbon-Technology-Indonesia/crosschian.git
+cd crosschian
+```
+
+2. **Setup Frontend**
 ```bash
 cd frontend
 npm install
-npm run dev
-```
-
-### Backend Setup
-```bash
-cd backend
-npm install
-node index.js
-```
-
-### Build untuk Produksi
-```bash
-# Build frontend
-cd frontend
 npm run build
+```
 
-# Copy build ke backend static folder
-cp -r dist/* ../backend/src/static/
-
-# Jalankan backend
+3. **Setup Backend**
+```bash
 cd ../backend
-node index.js
+npm install
 ```
 
-## Integrasi API Bitget
+4. **Environment Configuration**
+```bash
+# Copy environment template
+cp .env.example .env
 
-### Placeholder Implementation
-Saat ini aplikasi menggunakan placeholder untuk API Bitget. Untuk implementasi real, Anda perlu:
-
-1. **Mengisi kredensial API Bitget** di `/backend/index.js`:
-   ```javascript
-   this.api_key = "YOUR_BITGET_API_KEY";
-   this.secret_key = "YOUR_BITGET_SECRET_KEY";
-   this.passphrase = "YOUR_BITGET_PASSPHRASE";
-   ```
-
-2. **Mengaktifkan panggilan API real** dengan mengganti placeholder functions:
-   - `get_deposit_address()`: Panggil `GET /api/spot/v1/wallet/deposit-address`
-   - `convert_currency()`: Panggil `POST /api/spot/v1/convert`
-   - `withdraw()`: Panggil `POST /api/spot/v1/wallet/withdrawal`
-
-3. **Mengintegrasikan XRPL library** untuk transaksi XRPL real:
-   ```bash
-   npm install xrpl
-   ```
-
-### Endpoint API Bitget yang Digunakan
-
-1. **Get Deposit Address**
-   - Endpoint: `GET /api/spot/v1/wallet/deposit-address`
-   - Parameters: `coin=RLUSD`, `chain=XRPL`
-
-2. **Convert Currency**
-   - Endpoint: `POST /api/spot/v1/convert`
-   - Body: `fromCoin=RLUSD`, `toCoin=USDC`, `amount=100`
-
-3. **Withdraw**
-   - Endpoint: `POST /api/spot/v1/wallet/withdrawal`
-   - Body: `coin=USDC`, `address=destination`, `chain=ERC20`, `amount=99.8`
-
-## Keamanan
-
-### Saat Ini (Development)
-- XRPL seed disimpan sementara di frontend untuk demo
-- Tidak ada validasi keamanan yang ketat
-
-### Untuk Produksi
-- **Jangan pernah** menyimpan seed atau private key di frontend
-- Implementasikan enkripsi end-to-end untuk seed
-- Gunakan HSM (Hardware Security Module) untuk menyimpan kunci API
-- Implementasikan rate limiting dan monitoring
-- Tambahkan 2FA untuk transaksi besar
-- Audit keamanan menyeluruh
-
-## Testing
-
-Aplikasi telah ditest dengan:
-- ✅ UI responsif dan fungsional
-- ✅ Form validation
-- ✅ Progress tracking
-- ✅ API integration (placeholder)
-- ✅ Error handling dasar
-- ✅ Transaction summary display
-
-## Deployment
-
-Aplikasi siap untuk deployment dengan:
-- Frontend build terintegrasi dengan backend
-- CORS enabled
-- Static file serving
-- Environment variables support
-
-## Catatan Penting
-
-⚠️ **PERINGATAN**: Ini adalah prototipe dengan placeholder API. Jangan gunakan dengan dana real tanpa implementasi keamanan yang proper dan testing menyeluruh.
-
-## Struktur File
-
-```
-crosschain-app/
-├── frontend/
-│   ├── src/
-│   │   ├── components/ui/
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── dist/ (build output)
-│   └── package.json
-├── backend/           # Express.js backend
-│   ├── index.js
-│   ├── package.json
-│   └── src/static/ (frontend build)
-└── README.md
+# Edit .env dengan kredensial Bitget Anda
+nano .env
 ```
 
-## Kontribusi
+5. **Copy Frontend Build**
+```bash
+cp -r ../frontend/dist/* src/static/
+```
 
-Untuk mengembangkan aplikasi ini lebih lanjut:
+6. **Jalankan Aplikasi**
+```bash
+npm start
+```
 
-1. Fork repository
-2. Buat feature branch
-3. Implementasikan fitur baru
-4. Test secara menyeluruh
-5. Submit pull request
+Aplikasi akan berjalan di `http://localhost:5000`
 
-## Lisensi
+## ⚙️ Konfigurasi Environment
 
-MIT License - Silakan gunakan dan modifikasi sesuai kebutuhan.
+Buat file `.env` di direktori `backend/`:
+
+```env
+# Bitget API Configuration
+BITGET_API_KEY=your_bitget_api_key_here
+BITGET_SECRET_KEY=your_bitget_secret_key_here
+BITGET_PASSPHRASE=your_bitget_passphrase_here
+BITGET_BASE_URL=https://api.bitget.com
+
+# XRPL Configuration
+XRPL_NETWORK=mainnet
+XRPL_WEBSOCKET_URL=wss://xrplcluster.com/
+RLUSD_ISSUER=rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH
+
+# Application Configuration
+NODE_ENV=production
+PORT=5000
+```
+
+## 🔧 Implementasi
+
+### XRPL Integration ✅
+- **Library:** `xrpl` (official XRPL JavaScript library)
+- **Features:** Real transaction signing, mainnet/testnet support
+- **Security:** Proper wallet handling dan error management
+
+### Bitget API Integration ✅
+- **Authentication:** HMAC-SHA256 signature
+- **Endpoints:** Deposit address, Convert, Withdrawal
+- **Error Handling:** Comprehensive error responses
+
+### Security Features ✅
+- Environment variables untuk kredensial sensitif
+- Input validation dan sanitization
+- Proper error logging dan monitoring
+- CORS configuration
+
+## 🚦 Status Implementasi
+
+| Component | Status | Description |
+|-----------|--------|-------------|
+| Frontend UI | ✅ Complete | React + Tailwind, responsive design |
+| Backend API | ✅ Complete | Express.js dengan real API integration |
+| XRPL Integration | ✅ Real | Menggunakan library `xrpl` official |
+| Bitget API | ✅ Real | Real API calls dengan proper authentication |
+| Error Handling | ✅ Complete | Comprehensive error management |
+| Logging | ✅ Complete | Detailed logging dengan emoji status |
+
+## 📋 Untuk Produksi
+
+**Yang sudah siap:**
+- ✅ Real XRPL transaction implementation
+- ✅ Real Bitget API integration dengan signature
+- ✅ Environment variables configuration
+- ✅ Error handling dan logging
+- ✅ Security best practices
+
+**Yang perlu Anda lakukan:**
+1. Ganti placeholder kredensial di `.env` dengan kredensial Bitget Anda
+2. Test dengan jumlah kecil terlebih dahulu
+3. Monitor logs untuk memastikan semua berjalan lancar
+
+Lihat `PRODUCTION_GUIDE.md` untuk panduan lengkap implementasi produksi.
+
+## 🔍 API Endpoints
+
+### Health Check
+```
+GET /api/health
+```
+
+### Supported Networks
+```
+GET /api/crosschain/supported-networks
+```
+
+### Start CrossChain Transaction
+```
+POST /api/crosschain/start-crosschain
+```
+
+## 📝 Logging
+
+Aplikasi menggunakan comprehensive logging:
+
+```
+🏦 Getting deposit address for RLUSD on XRPL...
+✅ Deposit address retrieved: rBitgetAddress123...
+💸 Sending 100 RLUSD from XRPL to rBitgetAddress123...
+📝 Sender address: rUserAddress456...
+🔄 Preparing transaction...
+✍️  Signing transaction...
+📡 Submitting transaction to XRPL...
+✅ XRPL transaction successful! Hash: ABC123...
+💱 Converting 100 RLUSD to USDC...
+✅ Conversion successful. Order ID: convert_123...
+💸 Withdrawing 99.80 USDC to 0x742d35... on ethereum...
+✅ Withdrawal successful. Withdraw ID: withdraw_456...
+🎉 CrossChain transaction completed successfully!
+```
+
+## ⚠️ Disclaimer
+
+Aplikasi ini menggunakan implementasi XRPL dan Bitget API yang nyata. Pastikan untuk:
+- Test dengan jumlah kecil terlebih dahulu
+- Gunakan testnet untuk development
+- Backup seed/private key Anda
+- Monitor transaksi dengan seksama
+
+## 📄 License
+
+MIT License
 

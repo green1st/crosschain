@@ -1,58 +1,267 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const axios = require('axios');
+const crypto = require('crypto-js');
+const { Client, Wallet, xrpToDrops } = require('xrpl');
+require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Middleware
 app.use(cors());
 app.use(express.json());
-app.use(express.static('src/static')); // Serve static files from the frontend build
+app.use(express.static(path.join(__dirname, 'src/static')));
 
-// Placeholder for Bitget API service
+// Bitget API Service
 class BitgetService {
     constructor() {
-        // For production, these should come from environment variables
-        this.api_key = "YOUR_BITGET_API_KEY";
-        this.secret_key = "YOUR_BITGET_SECRET_KEY";
-        this.passphrase = "YOUR_BITGET_PASSPHRASE";
-        this.base_url = "https://api.bitget.com";
+        this.api_key = process.env.BITGET_API_KEY || "YOUR_BITGET_API_KEY";
+        this.secret_key = process.env.BITGET_SECRET_KEY || "YOUR_BITGET_SECRET_KEY";
+        this.passphrase = process.env.BITGET_PASSPHRASE || "YOUR_BITGET_PASSPHRASE";
+        this.base_url = process.env.BITGET_BASE_URL || "https://api.bitget.com";
     }
 
-    // Placeholder for getting deposit address
+    // Generate signature for Bitget API authentication
+    _generateSignature(method, requestPath, body = '', timestamp) {
+        const message = timestamp + method.toUpperCase() + requestPath + body;
+        return crypto.HmacSHA256(message, this.secret_key).toString(crypto.enc.Base64);
+    }
+
+    // Generate headers for Bitget API requests
+    _getHeaders(method, requestPath, body = '') {
+        const timestamp = Date.now().toString();
+        const signature = this._generateSignature(method, requestPath, body, timestamp);
+        
+        return {
+            'ACCESS-KEY': this.api_key,
+            'ACCESS-SIGN': signature,
+            'ACCESS-TIMESTAMP': timestamp,
+            'ACCESS-PASSPHRASE': this.passphrase,
+            'Content-Type': 'application/json',
+            'locale': 'en-US'
+        };
+    }
+
     async getDepositAddress(coin, chain) {
-        console.log(`Simulating getDepositAddress for ${coin} on ${chain}`);
-        return { code: '00000', data: { address: 'bitget_deposit_address_for_rlusd' } };
+        try {
+            const requestPath = `/api/spot/v1/wallet/deposit-address?coin=${coin}&chain=${chain}`;
+            const headers = this._getHeaders('GET', requestPath);
+            
+            console.log(`🏦 Getting deposit address for ${coin} on ${chain}...`);
+            
+            // Check if API credentials are placeholder
+            if (this.api_key === "YOUR_BITGET_API_KEY") {
+                console.log("⚠️  Using placeholder API credentials. Replace with real Bitget API credentials in .env file.");
+                return { 
+                    code: '00000', 
+                    data: { 
+                        address: 'rBitgetDepositAddressForRLUSD123456789',
+                        tag: '12345'
+                    } 
+                };
+            }
+
+            const response = await axios.get(`${this.base_url}${requestPath}`, { headers });
+            console.log(`✅ Deposit address retrieved: ${response.data.data.address}`);
+            return response.data;
+            
+        } catch (error) {
+            console.error('❌ Error getting deposit address:', error.response?.data || error.message);
+            throw new Error(`Failed to get deposit address: ${error.response?.data?.msg || error.message}`);
+        }
     }
 
-    // Placeholder for converting currency
     async convertCurrency(fromCoin, toCoin, amount) {
-        console.log(`Simulating convertCurrency from ${fromCoin} to ${toCoin} amount ${amount}`);
-        // Simulate a slight loss during conversion
-        const convertedAmount = parseFloat(amount) * 0.998;
-        return { code: '00000', data: { orderId: `convert_${Date.now()}`, convertedAmount: convertedAmount.toFixed(2) } };
+        try {
+            const requestPath = '/api/spot/v1/convert';
+            const body = JSON.stringify({
+                fromCoin,
+                toCoin,
+                amount: amount.toString()
+            });
+            const headers = this._getHeaders('POST', requestPath, body);
+            
+            console.log(`💱 Converting ${amount} ${fromCoin} to ${toCoin}...`);
+            
+            // Check if API credentials are placeholder
+            if (this.api_key === "YOUR_BITGET_API_KEY") {
+                console.log("⚠️  Using placeholder API credentials. Replace with real Bitget API credentials in .env file.");
+                const convertedAmount = parseFloat(amount) * 0.998; // Simulate 0.2% conversion fee
+                return { 
+                    code: '00000', 
+                    data: { 
+                        orderId: `convert_${Date.now()}`,
+                        convertedAmount: convertedAmount.toFixed(2)
+                    } 
+                };
+            }
+
+            const response = await axios.post(`${this.base_url}${requestPath}`, body, { headers });
+            console.log(`✅ Conversion successful. Order ID: ${response.data.data.orderId}`);
+            return response.data;
+            
+        } catch (error) {
+            console.error('❌ Error converting currency:', error.response?.data || error.message);
+            throw new Error(`Failed to convert currency: ${error.response?.data?.msg || error.message}`);
+        }
     }
 
-    // Placeholder for withdrawal
     async withdraw(coin, address, chain, amount) {
-        console.log(`Simulating withdraw ${amount} ${coin} to ${address} on ${chain}`);
-        return { code: '00000', data: { withdrawId: `withdraw_${Date.now()}` } };
+        try {
+            const requestPath = '/api/spot/v1/wallet/withdrawal';
+            const body = JSON.stringify({
+                coin,
+                address,
+                chain,
+                amount: amount.toString()
+            });
+            const headers = this._getHeaders('POST', requestPath, body);
+            
+            console.log(`💸 Withdrawing ${amount} ${coin} to ${address} on ${chain}...`);
+            
+            // Check if API credentials are placeholder
+            if (this.api_key === "YOUR_BITGET_API_KEY") {
+                console.log("⚠️  Using placeholder API credentials. Replace with real Bitget API credentials in .env file.");
+                return { 
+                    code: '00000', 
+                    data: { 
+                        withdrawId: `withdraw_${Date.now()}`
+                    } 
+                };
+            }
+
+            const response = await axios.post(`${this.base_url}${requestPath}`, body, { headers });
+            console.log(`✅ Withdrawal successful. Withdraw ID: ${response.data.data.withdrawId}`);
+            return response.data;
+            
+        } catch (error) {
+            console.error('❌ Error withdrawing:', error.response?.data || error.message);
+            throw new Error(`Failed to withdraw: ${error.response?.data?.msg || error.message}`);
+        }
     }
 }
 
-// Placeholder for XRPL service
+// XRPL Service
 class XRPLService {
-    // Placeholder for sending RLUSD
-    async sendRLUSD(seed, destination, amount) {
-        console.log(`Simulating sending ${amount} RLUSD from XRPL with seed ${seed} to ${destination}`);
-        return { success: true, txHash: `xrpl_tx_${Date.now()}` };
+    constructor() {
+        this.network = process.env.XRPL_NETWORK || 'mainnet';
+        this.websocketUrl = process.env.XRPL_WEBSOCKET_URL || 'wss://xrplcluster.com/';
+        this.rlusdIssuer = process.env.RLUSD_ISSUER || 'rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH';
+        this.client = null;
+    }
+
+    async connect() {
+        if (!this.client) {
+            this.client = new Client(this.websocketUrl);
+        }
+        
+        if (!this.client.isConnected()) {
+            console.log(`🔗 Connecting to XRPL ${this.network}...`);
+            await this.client.connect();
+            console.log(`✅ Connected to XRPL ${this.network}`);
+        }
+    }
+
+    async disconnect() {
+        if (this.client && this.client.isConnected()) {
+            await this.client.disconnect();
+            console.log('🔌 Disconnected from XRPL');
+        }
+    }
+
+    async sendRLUSD(seed, destination, amount, destinationTag = null) {
+        try {
+            await this.connect();
+            
+            console.log(`💸 Sending ${amount} RLUSD from XRPL to ${destination}...`);
+            
+            // Create wallet from seed
+            const wallet = Wallet.fromSeed(seed);
+            console.log(`📝 Sender address: ${wallet.classicAddress}`);
+            
+            // Prepare payment transaction
+            const payment = {
+                TransactionType: "Payment",
+                Account: wallet.classicAddress,
+                Amount: {
+                    currency: "RLUSD",
+                    value: amount.toString(),
+                    issuer: this.rlusdIssuer
+                },
+                Destination: destination
+            };
+
+            // Add destination tag if provided
+            if (destinationTag) {
+                payment.DestinationTag = parseInt(destinationTag);
+            }
+
+            console.log('🔄 Preparing transaction...');
+            const prepared = await this.client.autofill(payment);
+            
+            console.log('✍️  Signing transaction...');
+            const signed = wallet.sign(prepared);
+            
+            console.log('📡 Submitting transaction to XRPL...');
+            const result = await this.client.submitAndWait(signed.tx_blob);
+            
+            if (result.result.engine_result === "tesSUCCESS") {
+                console.log(`✅ XRPL transaction successful! Hash: ${result.result.hash}`);
+                return {
+                    success: true,
+                    txHash: result.result.hash,
+                    transaction: result.result,
+                    fee: result.result.Fee,
+                    sequence: result.result.Sequence
+                };
+            } else {
+                console.error(`❌ XRPL transaction failed: ${result.result.engine_result}`);
+                return {
+                    success: false,
+                    error: result.result.engine_result,
+                    transaction: result.result
+                };
+            }
+            
+        } catch (error) {
+            console.error('❌ XRPL Transaction Error:', error.message);
+            return {
+                success: false,
+                error: error.message
+            };
+        } finally {
+            await this.disconnect();
+        }
+    }
+
+    async getAccountInfo(address) {
+        try {
+            await this.connect();
+            const accountInfo = await this.client.request({
+                command: "account_info",
+                account: address
+            });
+            return accountInfo.result;
+        } catch (error) {
+            console.error('❌ Error getting account info:', error.message);
+            throw error;
+        } finally {
+            await this.disconnect();
+        }
     }
 }
 
+// Initialize services
 const bitgetService = new BitgetService();
 const xrplService = new XRPLService();
 
 // Routes
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'src/static', 'index.html'));
+});
+
 app.get('/api/crosschain/supported-networks', (req, res) => {
     const networks = [
         { id: 'ethereum', name: 'Ethereum (ETH)', token: 'USDC (ERC20)' },
@@ -60,7 +269,7 @@ app.get('/api/crosschain/supported-networks', (req, res) => {
         { id: 'solana', name: 'Solana (SOL)', token: 'USDC (SPL)' },
         { id: 'polygon', name: 'Polygon (MATIC)', token: 'USDC (Polygon)' },
         { id: 'arbitrum', name: 'Arbitrum (ARB)', token: 'USDC (Arbitrum)' },
-        { id: 'optimism', name: 'Optimism (OP)', token: 'USDC (Optimism)' },
+        { id: 'optimism', name: 'Optimism (OP)', token: 'USDC (Optimism)' }
     ];
     res.json(networks);
 });
@@ -73,34 +282,43 @@ app.post('/api/crosschain/start-crosschain', async (req, res) => {
     }
 
     try {
-        // Step 1: Simulate sending RLUSD from XRPL to Bitget
-        console.log('Step 1: Sending RLUSD from XRPL to Bitget...');
-        await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate delay
-        const xrplTxResult = await xrplService.sendRLUSD(xrpl_seed, 'bitget_deposit_address', rlusd_amount);
-        if (!xrplTxResult.success) {
-            throw new Error('Failed to send RLUSD from XRPL');
-        }
-
-        // Step 2: Simulate getting deposit address (though not strictly needed for this flow, good to have for real integration)
-        console.log('Step 2: Getting Bitget deposit address...');
+        // Step 1: Get Bitget deposit address for RLUSD
+        console.log('🏦 Step 1: Getting Bitget deposit address for RLUSD...');
         const depositAddressResult = await bitgetService.getDepositAddress('RLUSD', 'XRPL');
-        console.log('Bitget Deposit Address:', depositAddressResult.data.address);
+        if (depositAddressResult.code !== '00000') {
+            throw new Error('Failed to get Bitget deposit address');
+        }
+        const bitgetDepositAddress = depositAddressResult.data.address;
+        const destinationTag = depositAddressResult.data.tag;
+        
+        await new Promise(resolve => setTimeout(resolve, 1000)); // UI delay
 
-        // Step 3: Simulate converting RLUSD to USDC on Bitget
-        console.log('Step 3: Converting RLUSD to USDC on Bitget...');
-        await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate delay
+        // Step 2: Send RLUSD from user's XRPL wallet to Bitget
+        console.log('💸 Step 2: Sending RLUSD from XRPL to Bitget...');
+        const xrplTxResult = await xrplService.sendRLUSD(xrpl_seed, bitgetDepositAddress, rlusd_amount, destinationTag);
+        if (!xrplTxResult.success) {
+            throw new Error(`Failed to send RLUSD from XRPL: ${xrplTxResult.error}`);
+        }
+        
+        await new Promise(resolve => setTimeout(resolve, 1500)); // UI delay
+
+        // Step 3: Convert RLUSD to USDC on Bitget
+        console.log('💱 Step 3: Converting RLUSD to USDC on Bitget...');
         const convertResult = await bitgetService.convertCurrency('RLUSD', 'USDC', rlusd_amount);
         if (convertResult.code !== '00000') {
             throw new Error('Failed to convert RLUSD to USDC on Bitget');
         }
+        
+        await new Promise(resolve => setTimeout(resolve, 1500)); // UI delay
 
-        // Step 4: Simulate withdrawing USDC from Bitget to destination network
-        console.log('Step 4: Withdrawing USDC from Bitget to destination network...');
-        await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate delay
+        // Step 4: Withdraw USDC from Bitget to destination network
+        console.log('💸 Step 4: Withdrawing USDC from Bitget to destination network...');
         const withdrawResult = await bitgetService.withdraw('USDC', destination_address, destination_network, convertResult.data.convertedAmount);
         if (withdrawResult.code !== '00000') {
             throw new Error('Failed to withdraw USDC from Bitget');
         }
+
+        console.log('🎉 CrossChain transaction completed successfully!');
 
         res.json({
             success: true,
@@ -111,18 +329,33 @@ app.post('/api/crosschain/start-crosschain', async (req, res) => {
                 original_amount: rlusd_amount,
                 converted_amount: convertResult.data.convertedAmount,
                 destination_network: destination_network,
-                destination_address: destination_address
+                destination_address: destination_address,
+                bitget_deposit_address: bitgetDepositAddress,
+                destination_tag: destinationTag
             }
         });
 
     } catch (error) {
-        console.error('CrossChain Transaction Error:', error.message);
+        console.error('❌ CrossChain Transaction Error:', error.message);
         res.status(500).json({ success: false, message: error.message });
     }
 });
 
-app.listen(PORT, () => {
-    console.log(`Backend server running on port ${PORT}`);
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+    res.json({ 
+        status: 'OK', 
+        timestamp: new Date().toISOString(),
+        environment: process.env.NODE_ENV || 'development',
+        xrpl_network: process.env.XRPL_NETWORK || 'mainnet',
+        bitget_configured: process.env.BITGET_API_KEY !== 'YOUR_BITGET_API_KEY'
+    });
 });
 
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Backend server running on port ${PORT}`);
+    console.log(`🌐 Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`🔗 XRPL Network: ${process.env.XRPL_NETWORK || 'mainnet'}`);
+    console.log(`🏦 Bitget API configured: ${process.env.BITGET_API_KEY !== 'YOUR_BITGET_API_KEY' ? 'Yes' : 'No (using placeholder)'}`);
+});
 
