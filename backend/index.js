@@ -345,17 +345,15 @@ class XRPLService {
                 console.error(`❌ XRPL transaction failed: ${result.result.engine_result}`);
                 return {
                     success: false,
-                    error: result.result.engine_result,
+                    error: result.result.engine_result || 'XRPL transaction failed with unknown error',
                     transaction: result.result
                 };
             }
             
         } catch (error) {
-            console.error('❌ XRPL Transaction Error:', error.message);
-            return {
-                success: false,
-                error: error.message
-            };
+            console.error("❌ XRPL Transaction Error:", error.message);
+            // Do not disconnect here, let the finally block handle it
+            throw error; // Re-throw to be caught by the route handler
         } finally {
             await this.disconnect();
         }
@@ -422,7 +420,8 @@ app.post('/api/crosschain/start-crosschain', async (req, res) => {
         console.log('💸 Step 2: Sending RLUSD from XRPL to Bitget...');
         const xrplTxResult = await xrplService.sendRLUSD(xrpl_seed, bitgetDepositAddress, rlusd_amount, destinationTag);
         if (!xrplTxResult.success) {
-            throw new Error(`Failed to send RLUSD from XRPL: ${xrplTxResult.error}`);
+            console.error(`❌ XRPL transaction failed with result:`, xrplTxResult.transaction);
+            throw new Error(`Failed to send RLUSD from XRPL: ${xrplTxResult.error || 'Unknown error'}`);
         }
         
         // Step 2.5: Wait for deposit confirmation at Bitget
