@@ -99,17 +99,17 @@ class BitgetService {
                     
                     // Look for matching deposit
                     const matchingDeposit = depositRecords.data.find(deposit => {
-                        const amountMatch = Math.abs(parseFloat(deposit.amount) - parseFloat(expectedAmount)) < 0.001;
+                        const amountMatch = Math.abs(parseFloat(deposit.size) - parseFloat(expectedAmount)) < 0.001;
                         const statusConfirmed = deposit.status === 'success' || deposit.status === 'SUCCESS';
-                        const txIdMatch = deposit.txId === txHash; // Match by transaction hash
+                        const txIdMatch = deposit.tradeId === txHash; // Match by transaction hash
                         
                         console.log(`🔍 Checking deposit:`, {
-                            amount: deposit.amount,
+                            amount: deposit.size,
                             expectedAmount,
                             amountMatch,
                             status: deposit.status,
                             statusConfirmed,
-                            txId: deposit.txId,
+                            txId: deposit.tradeId,
                             expectedTxHash: txHash,
                             txIdMatch,
                             createdTime: deposit.createdTime
