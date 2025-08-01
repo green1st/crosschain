@@ -1,296 +1,472 @@
-import { useState, useEffect } from 'react'
-import { Button } from '@/components/ui/button.jsx'
-import { Input } from '@/components/ui/input.jsx'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select.jsx'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card.jsx'
-import { Progress } from '@/components/ui/progress.jsx'
-import { ArrowRight, Wallet, RefreshCw, CheckCircle, AlertCircle } from 'lucide-react'
-import './App.css'
+import React, { useState, useEffect } from 'react';
+import { ArrowRight, Wallet, RefreshCw, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
+import './App.css';
+
+const API_BASE_URL = 'http://localhost:5000/api';
 
 function App() {
-  const [rlusdAmount, setRlusdAmount] = useState('')
-  const [selectedNetwork, setSelectedNetwork] = useState('')
-  const [xrplSeed, setXrplSeed] = useState('')
-  const [destinationAddress, setDestinationAddress] = useState('')
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [progress, setProgress] = useState(0)
-  const [currentStep, setCurrentStep] = useState('')
-  const [transactionStatus, setTransactionStatus] = useState('idle') // idle, processing, success, error
-  const [networks, setNetworks] = useState([])
-  const [transactionResult, setTransactionResult] = useState(null)
+  // State untuk seed import
+  const [seedImported, setSeedImported] = useState(false);
+  const [xrplSeed, setXrplSeed] = useState('');
+  const [accountInfo, setAccountInfo] = useState(null);
+  const [loadingAccount, setLoadingAccount] = useState(false);
+  const [seedError, setSeedError] = useState('');
 
-  // Load supported networks on component mount
+  // State untuk crosschain transaction
+  const [rlusdAmount, setRlusdAmount] = useState('');
+  const [destinationNetwork, setDestinationNetwork] = useState('');
+  const [destinationAddress, setDestinationAddress] = useState('');
+  const [networks, setNetworks] = useState([]);
+  const [showNetworks, setShowNetworks] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [currentStep, setCurrentStep] = useState('');
+  const [transactionResult, setTransactionResult] = useState(null);
+  const [error, setError] = useState('');
+
+  // Load supported networks
   useEffect(() => {
-    fetchSupportedNetworks()
-  }, [])
+    fetch(`${API_BASE_URL}/crosschain/supported-networks`)
+      .then(res => res.json())
+      .then(data => setNetworks(data))
+      .catch(err => console.error('Error loading networks:', err));
+  }, []);
 
-  const fetchSupportedNetworks = async () => {
-    try {
-      const response = await fetch('/api/crosschain/supported-networks')
-      const data = await response.json()
-      setNetworks(data)
-    } catch (error) {
-      console.error('Failed to fetch supported networks:', error)
-      // Fallback to default networks
-      setNetworks([
-        { id: 'ethereum', name: 'Ethereum (ETH)', token: 'USDC (ERC20)' },
-        { id: 'binance-smart-chain', name: 'Binance Smart Chain (BNB)', token: 'USDC (BEP20)' },
-        { id: 'solana', name: 'Solana (SOL)', token: 'USDC (SPL)' },
-        { id: 'polygon', name: 'Polygon (MATIC)', token: 'USDC (Polygon)' },
-        { id: 'arbitrum', name: 'Arbitrum (ARB)', token: 'USDC (Arbitrum)' },
-        { id: 'optimism', name: 'Optimism (OP)', token: 'USDC (Optimism)' }
-      ])
-    }
-  }
-
-  const handleCrossChain = async () => {
-    if (!rlusdAmount || !selectedNetwork || !xrplSeed || !destinationAddress) {
-      alert('Mohon lengkapi semua field')
-      return
+  // Import XRPL seed and get account info
+  const handleSeedImport = async () => {
+    if (!xrplSeed.trim()) {
+      setSeedError('Please enter your XRPL seed');
+      return;
     }
 
-    setIsProcessing(true)
-    setTransactionStatus('processing')
-    setProgress(0)
-    setTransactionResult(null)
+    setLoadingAccount(true);
+    setSeedError('');
 
     try {
-      // Step 1: Mengirim RLUSD ke Bitget (25%)
-      setCurrentStep('Mengirim RLUSD ke Bitget...')
-      setProgress(25)
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      const response = await fetch(`${API_BASE_URL}/xrpl/account-info`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ xrpl_seed: xrplSeed }),
+      });
 
-      // Step 2: Konversi di Bitget (50%)
-      setCurrentStep('Konversi RLUSD ke USDC di Bitget...')
-      setProgress(50)
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      const result = await response.json();
 
-      // Step 3: Penarikan USDC ke Jaringan Tujuan (75%)
-      setCurrentStep('Penarikan USDC ke jaringan tujuan...')
-      setProgress(75)
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      if (result.success) {
+        setAccountInfo(result.data);
+        setSeedImported(true);
+        console.log('Account info:', result.data);
+      } else {
+        setSeedError(result.message || 'Failed to get account information');
+      }
+    } catch (err) {
+      setSeedError('Error connecting to XRPL. Please try again.');
+      console.error('Error:', err);
+    } finally {
+      setLoadingAccount(false);
+    }
+  };
 
-      // Call backend API
-      const response = await fetch('/api/crosschain/start-crosschain', {
+  // Refresh account balance
+  const refreshBalance = async () => {
+    if (!xrplSeed) return;
+    
+    setLoadingAccount(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/xrpl/account-info`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ xrpl_seed: xrplSeed }),
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setAccountInfo(result.data);
+      }
+    } catch (err) {
+      console.error('Error refreshing balance:', err);
+    } finally {
+      setLoadingAccount(false);
+    }
+  };
+
+  // Reset to seed import
+  const resetToSeedImport = () => {
+    setSeedImported(false);
+    setXrplSeed('');
+    setAccountInfo(null);
+    setRlusdAmount('');
+    setDestinationNetwork('');
+    setDestinationAddress('');
+    setTransactionResult(null);
+    setError('');
+    setProgress(0);
+    setCurrentStep('');
+    setIsProcessing(false);
+  };
+
+  // Start crosschain transaction
+  const startCrossChain = async () => {
+    if (!rlusdAmount || !destinationNetwork || !destinationAddress) {
+      setError('Please fill in all fields');
+      return;
+    }
+
+    if (parseFloat(rlusdAmount) > parseFloat(accountInfo.rlusd_balance)) {
+      setError('Insufficient RLUSD balance');
+      return;
+    }
+
+    setIsProcessing(true);
+    setError('');
+    setProgress(0);
+    setTransactionResult(null);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/crosschain/start-crosschain`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           rlusd_amount: rlusdAmount,
-          destination_network: selectedNetwork,
+          destination_network: destinationNetwork,
           xrpl_seed: xrplSeed,
-          destination_address: destinationAddress
-        })
-      })
+          destination_address: destinationAddress,
+        }),
+      });
 
-      const data = await response.json()
+      const result = await response.json();
 
-      if (data.success) {
-        // Step 4: Selesai (100%)
-        setCurrentStep('Transaksi selesai!')
-        setProgress(100)
-        setTransactionStatus('success')
-        setTransactionResult(data.data)
+      if (result.success) {
+        setProgress(100);
+        setCurrentStep('Transaction completed successfully!');
+        setTransactionResult(result.data);
+        // Refresh balance after successful transaction
+        setTimeout(refreshBalance, 2000);
       } else {
-        throw new Error(data.error || 'Transaction failed')
+        setError(result.message || 'Transaction failed');
+        setProgress(75);
+        setCurrentStep('Transaction failed. Please try again.');
       }
-
-    } catch (error) {
-      setTransactionStatus('error')
-      setCurrentStep(`Terjadi kesalahan: ${error.message}`)
-      console.error('CrossChain transaction failed:', error)
+    } catch (err) {
+      setError('Network error. Please try again.');
+      setProgress(75);
+      setCurrentStep('Transaction failed. Please try again.');
+      console.error('Error:', err);
     } finally {
-      setIsProcessing(false)
+      setIsProcessing(false);
     }
-  }
+  };
 
-  const resetForm = () => {
-    setRlusdAmount('')
-    setSelectedNetwork('')
-    setXrplSeed('')
-    setDestinationAddress('')
-    setProgress(0)
-    setCurrentStep('')
-    setTransactionStatus('idle')
-    setIsProcessing(false)
-    setTransactionResult(null)
-  }
+  // Progress tracking simulation
+  useEffect(() => {
+    if (isProcessing && progress < 75) {
+      const steps = [
+        { progress: 25, message: 'Getting Bitget deposit address...' },
+        { progress: 50, message: 'Sending RLUSD to Bitget...' },
+        { progress: 75, message: 'Converting RLUSD to USDC...' },
+      ];
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <div className="max-w-2xl mx-auto">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">CrossChain Bridge</h1>
-          <p className="text-gray-600">Bridge RLUSD to USDC across different networks</p>
-        </div>
+      const currentStepIndex = Math.floor(progress / 25);
+      if (currentStepIndex < steps.length) {
+        const timer = setTimeout(() => {
+          setProgress(steps[currentStepIndex].progress);
+          setCurrentStep(steps[currentStepIndex].message);
+        }, 2000);
 
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Wallet className="h-5 w-5" />
-              CrossChain Transaction
-            </CardTitle>
-            <CardDescription>
-              Convert your RLUSD to USDC and send to your preferred network
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* RLUSD Amount Input */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
-                RLUSD Amount
-              </label>
-              <Input
-                type="number"
-                placeholder="Enter RLUSD amount"
-                value={rlusdAmount}
-                onChange={(e) => setRlusdAmount(e.target.value)}
-                disabled={isProcessing}
-              />
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [isProcessing, progress]);
+
+  // Seed Import Screen
+  if (!seedImported) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
+          <div className="text-center mb-8">
+            <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
+              <Wallet className="w-8 h-8 text-blue-600" />
             </div>
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">CrossChain Bridge</h1>
+            <p className="text-gray-600">Import your XRPL seed to get started</p>
+          </div>
 
-            {/* Network Selection */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
-                Destination Network
-              </label>
-              <Select value={selectedNetwork} onValueChange={setSelectedNetwork} disabled={isProcessing}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select destination network" />
-                </SelectTrigger>
-                <SelectContent>
-                  {networks.map((network) => (
-                    <SelectItem key={network.id} value={network.id}>
-                      {network.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* XRPL Seed Input */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
                 XRPL Seed
               </label>
-              <Input
+              <input
                 type="password"
-                placeholder="Enter your XRPL seed"
                 value={xrplSeed}
                 onChange={(e) => setXrplSeed(e.target.value)}
-                disabled={isProcessing}
+                placeholder="Enter your XRPL seed"
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                disabled={loadingAccount}
               />
-              <p className="text-xs text-gray-500">
-                Your seed is used to sign the transaction and is not stored
+              <p className="text-xs text-gray-500 mt-1">
+                Your seed is used to sign transactions and is not stored
               </p>
             </div>
 
-            {/* Destination Address */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">
+            {seedError && (
+              <div className="flex items-center space-x-2 text-red-600 bg-red-50 p-3 rounded-lg">
+                <AlertCircle className="w-4 h-4" />
+                <span className="text-sm">{seedError}</span>
+              </div>
+            )}
+
+            <button
+              onClick={handleSeedImport}
+              disabled={loadingAccount || !xrplSeed.trim()}
+              className="w-full bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+            >
+              {loadingAccount ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Connecting to XRPL...</span>
+                </>
+              ) : (
+                <>
+                  <Wallet className="w-4 h-4" />
+                  <span>Import Seed & Connect</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Main CrossChain Interface
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+      <div className="max-w-2xl mx-auto">
+        {/* Header with Account Info */}
+        <div className="bg-white rounded-2xl shadow-xl p-6 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h1 className="text-2xl font-bold text-gray-900">CrossChain Bridge</h1>
+            <button
+              onClick={resetToSeedImport}
+              className="text-gray-500 hover:text-gray-700 text-sm"
+            >
+              Change Wallet
+            </button>
+          </div>
+          
+          <div className="bg-gray-50 rounded-lg p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-gray-700">XRPL Address</span>
+              <button
+                onClick={refreshBalance}
+                disabled={loadingAccount}
+                className="text-blue-600 hover:text-blue-700 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${loadingAccount ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+            <p className="text-xs text-gray-600 mb-3 font-mono">
+              {accountInfo?.address || 'Unknown'}
+            </p>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <span className="text-sm font-medium text-gray-700">XRP Balance</span>
+                <p className="text-lg font-bold text-gray-900">
+                  {accountInfo?.xrp_balance ? (parseFloat(accountInfo.xrp_balance) / 1000000).toFixed(2) : '0.00'} XRP
+                </p>
+              </div>
+              <div>
+                <span className="text-sm font-medium text-gray-700">RLUSD Balance</span>
+                <p className="text-lg font-bold text-green-600">
+                  {parseFloat(accountInfo?.rlusd_balance || '0').toFixed(2)} RLUSD
+                </p>
+              </div>
+            </div>
+
+            {!accountInfo?.account_exists && (
+              <div className="mt-3 flex items-center space-x-2 text-amber-600 bg-amber-50 p-2 rounded">
+                <AlertCircle className="w-4 h-4" />
+                <span className="text-sm">Account not found on XRPL network</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* CrossChain Transaction Form */}
+        <div className="bg-white rounded-2xl shadow-xl p-6">
+          <div className="flex items-center space-x-2 mb-6">
+            <ArrowRight className="w-5 h-5 text-blue-600" />
+            <h2 className="text-xl font-semibold text-gray-900">CrossChain Transaction</h2>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                RLUSD Amount
+              </label>
+              <input
+                type="number"
+                value={rlusdAmount}
+                onChange={(e) => setRlusdAmount(e.target.value)}
+                placeholder="Enter RLUSD amount"
+                max={accountInfo?.rlusd_balance || '0'}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                disabled={isProcessing}
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                Available: {parseFloat(accountInfo?.rlusd_balance || '0').toFixed(2)} RLUSD
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Destination Network
+              </label>
+              <div className="relative">
+                <button
+                  onClick={() => setShowNetworks(!showNetworks)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-left focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  disabled={isProcessing}
+                >
+                  {destinationNetwork ? 
+                    networks.find(n => n.id === destinationNetwork)?.name || 'Select destination network' :
+                    'Select destination network'
+                  }
+                </button>
+                {showNetworks && (
+                  <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg">
+                    {networks.map((network) => (
+                      <button
+                        key={network.id}
+                        onClick={() => {
+                          setDestinationNetwork(network.id);
+                          setShowNetworks(false);
+                        }}
+                        className="w-full px-4 py-2 text-left hover:bg-gray-50 first:rounded-t-lg last:rounded-b-lg"
+                      >
+                        {network.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
                 Destination Address
               </label>
-              <Input
-                placeholder="Enter destination wallet address"
+              <input
+                type="text"
                 value={destinationAddress}
                 onChange={(e) => setDestinationAddress(e.target.value)}
+                placeholder="Enter destination wallet address"
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 disabled={isProcessing}
               />
             </div>
 
-            {/* Transaction Summary */}
-            {rlusdAmount && selectedNetwork && (
-              <div className="bg-gray-50 p-4 rounded-lg">
+            {rlusdAmount && destinationNetwork && (
+              <div className="bg-gray-50 rounded-lg p-4">
                 <h3 className="font-medium text-gray-900 mb-2">Transaction Summary</h3>
-                <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center justify-between">
                   <span>From: {rlusdAmount} RLUSD (XRPL)</span>
-                  <ArrowRight className="h-4 w-4 text-gray-400" />
-                  <span>To: ~{rlusdAmount} {networks.find(n => n.id === selectedNetwork)?.token}</span>
+                  <ArrowRight className="w-4 h-4 text-gray-400" />
+                  <span>To: ~{(parseFloat(rlusdAmount) * 0.998).toFixed(2)} USDC ({networks.find(n => n.id === destinationNetwork)?.token})</span>
                 </div>
               </div>
             )}
 
-            {/* Action Button */}
-            <Button 
-              onClick={handleCrossChain} 
-              disabled={isProcessing || !rlusdAmount || !selectedNetwork || !xrplSeed || !destinationAddress}
-              className="w-full"
-              size="lg"
+            {error && (
+              <div className="flex items-center space-x-2 text-red-600 bg-red-50 p-3 rounded-lg">
+                <AlertCircle className="w-4 h-4" />
+                <span className="text-sm">{error}</span>
+              </div>
+            )}
+
+            <button
+              onClick={startCrossChain}
+              disabled={isProcessing || !rlusdAmount || !destinationNetwork || !destinationAddress || parseFloat(accountInfo?.rlusd_balance || '0') === 0}
+              className="w-full bg-green-600 text-white py-3 px-4 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
             >
               {isProcessing ? (
                 <>
-                  <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                  Processing...
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Processing...</span>
                 </>
               ) : (
-                'Start CrossChain Transaction'
+                <span>Start CrossChain Transaction</span>
               )}
-            </Button>
-          </CardContent>
-        </Card>
+            </button>
+          </div>
+        </div>
 
-        {/* Progress Card */}
-        {(isProcessing || transactionStatus !== 'idle') && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                {transactionStatus === 'success' && <CheckCircle className="h-5 w-5 text-green-500" />}
-                {transactionStatus === 'error' && <AlertCircle className="h-5 w-5 text-red-500" />}
-                {transactionStatus === 'processing' && <RefreshCw className="h-5 w-5 animate-spin text-blue-500" />}
-                Transaction Progress
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Progress value={progress} className="w-full" />
-              <div className="text-center">
-                <p className="text-sm font-medium text-gray-700">{currentStep}</p>
-                <p className="text-xs text-gray-500">{progress}% Complete</p>
+        {/* Progress Tracking */}
+        {(isProcessing || transactionResult) && (
+          <div className="bg-white rounded-2xl shadow-xl p-6 mt-6">
+            <div className="flex items-center space-x-2 mb-4">
+              {transactionResult ? (
+                <CheckCircle className="w-5 h-5 text-green-600" />
+              ) : (
+                <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
+              )}
+              <h3 className="text-lg font-semibold text-gray-900">Transaction Progress</h3>
+            </div>
+
+            <div className="w-full bg-gray-200 rounded-full h-2 mb-4">
+              <div 
+                className="bg-blue-600 h-2 rounded-full transition-all duration-500"
+                style={{ width: `${progress}%` }}
+              ></div>
+            </div>
+
+            <p className="text-center text-gray-600 mb-4">
+              {currentStep}
+            </p>
+            <p className="text-center text-sm text-gray-500">
+              {progress}% Complete
+            </p>
+
+            {transactionResult && (
+              <div className="mt-6 bg-green-50 rounded-lg p-4">
+                <h4 className="font-medium text-green-900 mb-3">Transaction Details:</h4>
+                <div className="space-y-2 text-sm">
+                  <div><strong>Original Amount:</strong> {transactionResult.original_amount} RLUSD</div>
+                  <div><strong>Converted Amount:</strong> {transactionResult.converted_amount} USDC</div>
+                  <div><strong>Destination Network:</strong> {networks.find(n => n.id === transactionResult.destination_network)?.name}</div>
+                  <div><strong>Destination Address:</strong> {transactionResult.destination_address}</div>
+                  <div><strong>XRPL Transaction:</strong> {transactionResult.xrpl_transaction}</div>
+                  <div><strong>Convert Order ID:</strong> {transactionResult.convert_order_id}</div>
+                  <div><strong>Withdraw Order ID:</strong> {transactionResult.withdraw_order_id}</div>
+                </div>
+                
+                <button
+                  onClick={() => {
+                    setTransactionResult(null);
+                    setProgress(0);
+                    setCurrentStep('');
+                    setRlusdAmount('');
+                    setDestinationAddress('');
+                  }}
+                  className="mt-4 w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700"
+                >
+                  Start New Transaction
+                </button>
               </div>
-              
-              {transactionStatus === 'success' && transactionResult && (
-                <div className="space-y-4">
-                  <div className="text-center">
-                    <p className="text-green-600 font-medium">Transaction completed successfully!</p>
-                  </div>
-                  
-                  {/* Transaction Details */}
-                  <div className="bg-green-50 p-4 rounded-lg space-y-2">
-                    <h4 className="font-medium text-green-800">Transaction Details:</h4>
-                    <div className="text-sm text-green-700 space-y-1">
-                      <p><strong>Original Amount:</strong> {transactionResult.original_amount} RLUSD</p>
-                      <p><strong>Converted Amount:</strong> {transactionResult.converted_amount} USDC</p>
-                      <p><strong>Destination Network:</strong> {networks.find(n => n.id === transactionResult.destination_network)?.name}</p>
-                      <p><strong>Destination Address:</strong> {transactionResult.destination_address}</p>
-                      <p><strong>XRPL Transaction:</strong> {transactionResult.xrpl_transaction}</p>
-                      <p><strong>Convert Order ID:</strong> {transactionResult.convert_order_id}</p>
-                      <p><strong>Withdraw Order ID:</strong> {transactionResult.withdraw_order_id}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="text-center">
-                    <Button onClick={resetForm} variant="outline" size="sm">
-                      Start New Transaction
-                    </Button>
-                  </div>
-                </div>
-              )}
-              
-              {transactionStatus === 'error' && (
-                <div className="text-center space-y-2">
-                  <p className="text-red-600 font-medium">Transaction failed. Please try again.</p>
-                  <Button onClick={resetForm} variant="outline" size="sm">
-                    Try Again
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+            )}
+          </div>
         )}
       </div>
     </div>
-  )
+  );
 }
 
-export default App
+export default App;
 

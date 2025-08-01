@@ -341,6 +341,82 @@ app.post('/api/crosschain/start-crosschain', async (req, res) => {
     }
 });
 
+// Get XRPL account info and RLUSD balance
+app.post('/api/xrpl/account-info', async (req, res) => {
+    const { xrpl_seed } = req.body;
+
+    if (!xrpl_seed) {
+        return res.status(400).json({ success: false, message: 'XRPL seed is required' });
+    }
+
+    try {
+        await xrplService.connect();
+        
+        // Create wallet from seed to get address
+        const { Wallet } = require('xrpl');
+        const wallet = Wallet.fromSeed(xrpl_seed);
+        const address = wallet.classicAddress;
+        
+        console.log(`🔍 Getting account info for: ${address}`);
+        
+        // Get account info
+        const accountInfo = await xrplService.client.request({
+            command: "account_info",
+            account: address
+        });
+        
+        // Get account lines (trust lines) to find RLUSD balance
+        const accountLines = await xrplService.client.request({
+            command: "account_lines",
+            account: address
+        });
+        
+        // Find RLUSD balance
+        let rlusdBalance = "0";
+        const rlusdLine = accountLines.result.lines.find(line => 
+            line.currency === "RLUSD" && line.account === xrplService.rlusdIssuer
+        );
+        
+        if (rlusdLine) {
+            rlusdBalance = rlusdLine.balance;
+        }
+        
+        console.log(`💰 RLUSD Balance: ${rlusdBalance}`);
+        
+        await xrplService.disconnect();
+        
+        res.json({
+            success: true,
+            data: {
+                address: address,
+                xrp_balance: accountInfo.result.account_data.Balance,
+                rlusd_balance: rlusdBalance,
+                sequence: accountInfo.result.account_data.Sequence,
+                account_exists: true
+            }
+        });
+        
+    } catch (error) {
+        console.error('❌ Error getting account info:', error.message);
+        await xrplService.disconnect();
+        
+        if (error.message.includes('Account not found')) {
+            res.json({
+                success: true,
+                data: {
+                    address: null,
+                    xrp_balance: "0",
+                    rlusd_balance: "0",
+                    sequence: 0,
+                    account_exists: false
+                }
+            });
+        } else {
+            res.status(500).json({ success: false, message: error.message });
+        }
+    }
+});
+
 // Health check endpoint
 app.get('/api/health', (req, res) => {
     res.json({ 
