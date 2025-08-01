@@ -82,33 +82,63 @@ class BitgetService {
         
         while (Date.now() < endTime) {
             try {
+                const elapsedTime = Math.floor((Date.now() - startTime) / 1000);
+                console.log(`🔍 Checking deposits... (${elapsedTime}s elapsed)`);
+                
                 // Get recent deposit records
                 const lookbackTime = Date.now() - (30 * 60 * 1000); // Look back 30 minutes
                 const currentTime = Date.now();
                 
+                console.log(`📋 Querying deposits from ${new Date(lookbackTime).toISOString()} to ${new Date(currentTime).toISOString()}`);
+                
                 const depositRecords = await this.getDepositRecords(coin, lookbackTime, currentTime);
+                console.log(`📋 Deposit API response:`, JSON.stringify(depositRecords, null, 2));
                 
                 if (depositRecords.code === '00000' && depositRecords.data) {
+                    console.log(`📋 Found ${depositRecords.data.length} deposit records for ${coin}`);
+                    
                     // Look for matching deposit
                     const matchingDeposit = depositRecords.data.find(deposit => {
                         const amountMatch = Math.abs(parseFloat(deposit.amount) - parseFloat(expectedAmount)) < 0.001;
                         const statusConfirmed = deposit.status === 'success' || deposit.status === 'SUCCESS';
                         const txIdMatch = deposit.txId === txHash; // Match by transaction hash
+                        
+                        console.log(`🔍 Checking deposit:`, {
+                            amount: deposit.amount,
+                            expectedAmount,
+                            amountMatch,
+                            status: deposit.status,
+                            statusConfirmed,
+                            txId: deposit.txId,
+                            expectedTxHash: txHash,
+                            txIdMatch,
+                            createdTime: deposit.createdTime
+                        });
+                        
                         return amountMatch && statusConfirmed && txIdMatch;
                     });
                     
                     if (matchingDeposit) {
                         console.log(`✅ Deposit confirmed! Amount: ${matchingDeposit.amount} ${coin}`);
+                        console.log(`✅ Transaction ID: ${matchingDeposit.txId}`);
+                        console.log(`✅ Status: ${matchingDeposit.status}`);
+                        console.log(`✅ Created: ${matchingDeposit.createdTime}`);
                         return { success: true, deposit: matchingDeposit };
+                    } else {
+                        console.log(`⏳ No matching confirmed deposit found yet.`);
                     }
+                } else {
+                    console.log(`⚠️  Failed to get deposit records:`, depositRecords);
                 }
                 
-                console.log(`⏳ Deposit not yet confirmed, waiting ${pollInterval/1000} seconds...`);
+                console.log(`⏳ Waiting ${pollInterval/1000} seconds before next check...`);
                 await new Promise(resolve => setTimeout(resolve, pollInterval));
                 
             } catch (error) {
                 console.error('❌ Error checking deposit status:', error.message);
+                console.error('❌ Full error:', error);
                 // Continue polling despite errors
+                console.log(`⏳ Retrying in ${pollInterval/1000} seconds...`);
                 await new Promise(resolve => setTimeout(resolve, pollInterval));
             }
         }
@@ -157,11 +187,14 @@ class BitgetService {
             const headers = this._getHeaders('POST', requestPath, body);
             
             console.log(`💱 Converting ${amount} ${fromCoin} to ${toCoin}...`);
+            console.log(`📋 Convert request path: ${requestPath}`);
+            console.log(`📋 Convert request body:`, body);
             
             // Check if API credentials are placeholder
             if (this.api_key === "YOUR_BITGET_API_KEY") {
                 console.log("⚠️  Using placeholder API credentials. Replace with real Bitget API credentials in .env file.");
                 const convertedAmount = parseFloat(amount) * 0.998; // Simulate 0.2% conversion fee
+                console.log(`🎭 Simulated conversion result: ${convertedAmount.toFixed(2)} ${toCoin}`);
                 return { 
                     code: '00000', 
                     data: { 
@@ -171,12 +204,19 @@ class BitgetService {
                 };
             }
 
+            console.log(`🌐 Making API request to: ${this.base_url}${requestPath}`);
             const response = await axios.post(`${this.base_url}${requestPath}`, body, { headers });
+            console.log(`✅ Conversion API response:`, JSON.stringify(response.data, null, 2));
             console.log(`✅ Conversion successful. Order ID: ${response.data.data.orderId}`);
             return response.data;
             
         } catch (error) {
             console.error('❌ Error converting currency:', error.response?.data || error.message);
+            console.error('❌ Error details:', {
+                status: error.response?.status,
+                statusText: error.response?.statusText,
+                data: error.response?.data
+            });
             throw new Error(`Failed to convert currency: ${error.response?.data?.msg || error.message}`);
         }
     }
@@ -193,30 +233,41 @@ class BitgetService {
             const headers = this._getHeaders('POST', requestPath, body);
             
             console.log(`💸 Withdrawing ${amount} ${coin} to ${address} on ${chain}...`);
+            console.log(`📋 Withdraw request path: ${requestPath}`);
+            console.log(`📋 Withdraw request body:`, body);
+            console.log(`⚠️  IMPORTANT: Ensure address format matches the selected chain to prevent fund loss!`);
             
             // Check if API credentials are placeholder
             if (this.api_key === "YOUR_BITGET_API_KEY") {
                 console.log("⚠️  Using placeholder API credentials. Replace with real Bitget API credentials in .env file.");
+                console.log(`🎭 Simulated withdrawal to ${address} on ${chain}`);
                 return { 
                     code: '00000', 
                     data: { 
-                        withdrawId: `withdraw_${Date.now()}`
+                        orderId: `withdraw_${Date.now()}`,
+                        txId: `simulated_tx_${Date.now()}`
                     } 
                 };
             }
 
+            console.log(`🌐 Making API request to: ${this.base_url}${requestPath}`);
             const response = await axios.post(`${this.base_url}${requestPath}`, body, { headers });
-            console.log(`✅ Withdrawal successful. Withdraw ID: ${response.data.data.withdrawId}`);
+            console.log(`✅ Withdrawal API response:`, JSON.stringify(response.data, null, 2));
+            console.log(`✅ Withdrawal successful. Order ID: ${response.data.data.orderId}`);
             return response.data;
             
         } catch (error) {
             console.error('❌ Error withdrawing:', error.response?.data || error.message);
+            console.error('❌ Error details:', {
+                status: error.response?.status,
+                statusText: error.response?.statusText,
+                data: error.response?.data
+            });
             throw new Error(`Failed to withdraw: ${error.response?.data?.msg || error.message}`);
         }
     }
 }
 
-// XRPL Service
 class XRPLService {
     constructor() {
         this.network = process.env.XRPL_NETWORK || 'mainnet';
