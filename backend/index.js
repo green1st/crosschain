@@ -204,8 +204,9 @@ class XRPLService {
             console.log('✍️  Signing transaction...');
             const signed = wallet.sign(prepared);
             
-            console.log('📡 Submitting transaction to XRPL...');
+            console.log("📡 Submitting transaction to XRPL...");
             const result = await this.client.submitAndWait(signed.tx_blob);
+            console.log("📝 XRPL transaction result:", JSON.stringify(result, null, 2));
             
             if (result.result.engine_result === "tesSUCCESS") {
                 console.log(`✅ XRPL transaction successful! Hash: ${result.result.hash}`);
