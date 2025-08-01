@@ -44,6 +44,78 @@ class BitgetService {
         };
     }
 
+    async getDepositRecords(coin, startTime, endTime, limit = 100) {
+        try {
+            const requestPath = `/api/v2/spot/wallet/deposit-records?coin=${coin}&startTime=${startTime}&endTime=${endTime}&limit=${limit}`;
+            const headers = this._getHeaders('GET', requestPath);
+            
+            console.log(`📋 Getting deposit records for ${coin}...`);
+            
+            // Check if API credentials are placeholder
+            if (this.api_key === "YOUR_BITGET_API_KEY") {
+                console.log("⚠️  Using placeholder API credentials. Replace with real Bitget API credentials in .env file.");
+                return { 
+                    code: '00000', 
+                    data: [] 
+                };
+            }
+
+            const response = await axios.get(`${this.base_url}${requestPath}`, { headers });
+            console.log(`✅ Deposit records retrieved: ${response.data.data.length} records`);
+            return response.data;
+            
+        } catch (error) {
+            console.error('❌ Error getting deposit records:', error.response?.data || error.message);
+            throw new Error(`Failed to get deposit records: ${error.response?.data?.msg || error.message}`);
+        }
+    }
+
+    async waitForDepositConfirmation(coin, expectedAmount, txHash, maxWaitTime = 900000) { // 15 minutes max
+        const startTime = Date.now();
+        const endTime = startTime + maxWaitTime;
+        const pollInterval = 30000; // Check every 30 seconds
+        
+        console.log(`⏳ Waiting for ${coin} deposit confirmation...`);
+        console.log(`💰 Expected amount: ${expectedAmount}`);
+        console.log(`🔍 Transaction hash: ${txHash}`);
+        console.log(`⏰ Max wait time: ${maxWaitTime / 60000} minutes`);
+        
+        while (Date.now() < endTime) {
+            try {
+                // Get recent deposit records
+                const lookbackTime = Date.now() - (30 * 60 * 1000); // Look back 30 minutes
+                const currentTime = Date.now();
+                
+                const depositRecords = await this.getDepositRecords(coin, lookbackTime, currentTime);
+                
+                if (depositRecords.code === '00000' && depositRecords.data) {
+                    // Look for matching deposit
+                    const matchingDeposit = depositRecords.data.find(deposit => {
+                        const amountMatch = Math.abs(parseFloat(deposit.amount) - parseFloat(expectedAmount)) < 0.001;
+                        const statusConfirmed = deposit.status === 'success' || deposit.status === 'SUCCESS';
+                        return amountMatch && statusConfirmed;
+                    });
+                    
+                    if (matchingDeposit) {
+                        console.log(`✅ Deposit confirmed! Amount: ${matchingDeposit.amount} ${coin}`);
+                        return { success: true, deposit: matchingDeposit };
+                    }
+                }
+                
+                console.log(`⏳ Deposit not yet confirmed, waiting ${pollInterval/1000} seconds...`);
+                await new Promise(resolve => setTimeout(resolve, pollInterval));
+                
+            } catch (error) {
+                console.error('❌ Error checking deposit status:', error.message);
+                // Continue polling despite errors
+                await new Promise(resolve => setTimeout(resolve, pollInterval));
+            }
+        }
+        
+        console.log(`⏰ Timeout waiting for deposit confirmation after ${maxWaitTime/60000} minutes`);
+        return { success: false, error: 'Deposit confirmation timeout' };
+    }
+
     async getDepositAddress(coin, chain) {
         try {
             const requestPath = `/api/spot/v1/wallet/deposit-address?coin=${coin}&chain=${chain}`;
@@ -301,20 +373,37 @@ app.post('/api/crosschain/start-crosschain', async (req, res) => {
             throw new Error(`Failed to send RLUSD from XRPL: ${xrplTxResult.error}`);
         }
         
-        await new Promise(resolve => setTimeout(resolve, 1500)); // UI delay
+        // Step 2.5: Wait for deposit confirmation at Bitget
+        console.log("⏳ Step 2.5: Waiting for RLUSD deposit confirmation at Bitget...");
+        const depositConfirmation = await bitgetService.waitForDepositConfirmation('RLUSD', rlusd_amount, xrplTxResult.txHash);
+        
+        if (!depositConfirmation.success) {
+            throw new Error(`Deposit confirmation failed: ${depositConfirmation.error}`);
+        }
 
         // Step 3: Convert RLUSD to USDC on Bitget
-        console.log('💱 Step 3: Converting RLUSD to USDC on Bitget...');
-        const convertResult = await bitgetService.convertCurrency('RLUSD', 'USDC', rlusd_amount);
+        console.log("💱 Step 3: Converting RLUSD to USDC on Bitget...");
+        const convertResult = await bitgetService.convertCurrency("RLUSD", "USDC", rlusd_amount);
+        console.log("📝 Bitget Convert Result:", JSON.stringify(convertResult, null, 2));
         if (convertResult.code !== '00000') {
             throw new Error('Failed to convert RLUSD to USDC on Bitget');
         }
         
-        await new Promise(resolve => setTimeout(resolve, 1500)); // UI delay
+        // Step 3.5: Wait for conversion completion at Bitget
+        console.log("⏳ Step 3.5: Waiting for RLUSD to USDC conversion completion at Bitget...");
+        console.log("📋 Note: CEX conversion typically takes 1-5 minutes to complete");
+        console.log("💡 In production, this should use Bitget's order status API");
+        
+        // For now, we'll use a delay to simulate waiting for conversion completion
+        // In production, this should be replaced with actual conversion status checking
+        await new Promise(resolve => setTimeout(resolve, 15000)); // 15 seconds delay to simulate conversion processing
+        
+        console.log("✅ Assuming conversion has been completed by Bitget (in production, verify via API)");
 
         // Step 4: Withdraw USDC from Bitget to destination network
-        console.log('💸 Step 4: Withdrawing USDC from Bitget to destination network...');
-        const withdrawResult = await bitgetService.withdraw('USDC', destination_address, destination_network, convertResult.data.convertedAmount);
+        console.log("💸 Step 4: Withdrawing USDC from Bitget to destination network...");
+        const withdrawResult = await bitgetService.withdraw("USDC", destination_address, destination_network, convertResult.data.convertedAmount);
+        console.log("📝 Bitget Withdraw Result:", JSON.stringify(withdrawResult, null, 2));
         if (withdrawResult.code !== '00000') {
             throw new Error('Failed to withdraw USDC from Bitget');
         }
