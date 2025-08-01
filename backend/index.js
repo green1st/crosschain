@@ -93,7 +93,8 @@ class BitgetService {
                     const matchingDeposit = depositRecords.data.find(deposit => {
                         const amountMatch = Math.abs(parseFloat(deposit.amount) - parseFloat(expectedAmount)) < 0.001;
                         const statusConfirmed = deposit.status === 'success' || deposit.status === 'SUCCESS';
-                        return amountMatch && statusConfirmed;
+                        const txIdMatch = deposit.txId === txHash; // Match by transaction hash
+                        return amountMatch && statusConfirmed && txIdMatch;
                     });
                     
                     if (matchingDeposit) {
@@ -545,4 +546,11 @@ app.listen(PORT, '0.0.0.0', () => {
     console.log(`🔗 XRPL Network: ${process.env.XRPL_NETWORK || 'mainnet'}`);
     console.log(`🏦 Bitget API configured: ${process.env.BITGET_API_KEY !== 'YOUR_BITGET_API_KEY' ? 'Yes' : 'No (using placeholder)'}`);
 });
+
+
+
+// Note for withdrawal chain safety: Robust frontend validation is crucial.
+// Ensure the UI validates the destination_address format against the selected destination_network.
+// This prevents sending funds to an incorrect chain, which can lead to loss of funds.
+
 
