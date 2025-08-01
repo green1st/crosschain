@@ -352,12 +352,10 @@ class XRPLService {
             
         } catch (error) {
             console.error("❌ XRPL Transaction Error:", error.message);
-            // Do not disconnect here, let the finally block handle it
             throw error; // Re-throw to be caught by the route handler
         } finally {
             await this.disconnect();
         }
-    }
 
     async getAccountInfo(address) {
         try {
