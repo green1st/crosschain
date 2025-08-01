@@ -356,6 +356,7 @@ class XRPLService {
         } finally {
             await this.disconnect();
         }
+    }
 
     async getAccountInfo(address) {
         try {
@@ -366,7 +367,7 @@ class XRPLService {
             });
             return accountInfo.result;
         } catch (error) {
-            console.error('❌ Error getting account info:', error.message);
+            console.error("❌ Error getting account info:", error.message);
             throw error;
         } finally {
             await this.disconnect();
