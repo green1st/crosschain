@@ -332,7 +332,7 @@ class XRPLService {
             const result = await this.client.submitAndWait(signed.tx_blob);
             console.log("📝 XRPL transaction result:", JSON.stringify(result, null, 2));
             
-            if (result.result.engine_result === "tesSUCCESS") {
+            if (result.result.meta.TransactionResult === "tesSUCCESS") {
                 console.log(`✅ XRPL transaction successful! Hash: ${result.result.hash}`);
                 return {
                     success: true,
@@ -342,10 +342,10 @@ class XRPLService {
                     sequence: result.result.Sequence
                 };
             } else {
-                console.error(`❌ XRPL transaction failed: ${result.result.engine_result}`);
+                console.error(`❌ XRPL transaction failed: ${result.result.meta.TransactionResult}`);
                 return {
                     success: false,
-                    error: result.result.engine_result || 'XRPL transaction failed with unknown error',
+                    error: result.result.meta.TransactionResult || 'XRPL transaction failed with unknown error',
                     transaction: result.result
                 };
             }
@@ -378,8 +378,6 @@ class XRPLService {
 // Initialize services
 const bitgetService = new BitgetService();
 const xrplService = new XRPLService();
-
-// Routes
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'src/static', 'index.html'));
 });
