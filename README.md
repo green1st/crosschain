@@ -9,10 +9,8 @@ Aplikasi crosschain bridge untuk mengkonversi RLUSD ke USDC dan mengirimkannya k
 - **Styling**: Tailwind CSS + shadcn/ui components
 - **Lokasi**: `/frontend`
 
-### Backend (Flask)
-- **Framework**: Flask dengan SQLAlchemy
-- **Database**: SQLite
-- **CORS**: Enabled untuk komunikasi frontend-backend
+### Backend (Express.js)
+- **Framework**: Express.js
 - **Lokasi**: `/backend`
 
 ## Alur Transaksi
@@ -101,9 +99,8 @@ npm run dev
 ### Backend Setup
 ```bash
 cd backend
-source venv/bin/activate
-pip install -r requirements.txt
-python src/main.py
+npm install
+node index.js
 ```
 
 ### Build untuk Produksi
@@ -117,8 +114,7 @@ cp -r dist/* ../backend/src/static/
 
 # Jalankan backend
 cd ../backend
-source venv/bin/activate
-python src/main.py
+node index.js
 ```
 
 ## Integrasi API Bitget
@@ -126,11 +122,11 @@ python src/main.py
 ### Placeholder Implementation
 Saat ini aplikasi menggunakan placeholder untuk API Bitget. Untuk implementasi real, Anda perlu:
 
-1. **Mengisi kredensial API Bitget** di `/backend/src/routes/crosschain.py`:
-   ```python
-   self.api_key = "YOUR_BITGET_API_KEY"
-   self.secret_key = "YOUR_BITGET_SECRET_KEY"
-   self.passphrase = "YOUR_BITGET_PASSPHRASE"
+1. **Mengisi kredensial API Bitget** di `/backend/index.js`:
+   ```javascript
+   this.api_key = "YOUR_BITGET_API_KEY";
+   this.secret_key = "YOUR_BITGET_SECRET_KEY";
+   this.passphrase = "YOUR_BITGET_PASSPHRASE";
    ```
 
 2. **Mengaktifkan panggilan API real** dengan mengganti placeholder functions:
@@ -140,7 +136,7 @@ Saat ini aplikasi menggunakan placeholder untuk API Bitget. Untuk implementasi r
 
 3. **Mengintegrasikan XRPL library** untuk transaksi XRPL real:
    ```bash
-   pip install xrpl-py
+   npm install xrpl
    ```
 
 ### Endpoint API Bitget yang Digunakan
@@ -204,16 +200,10 @@ crosschain-app/
 │   │   └── main.jsx
 │   ├── dist/ (build output)
 │   └── package.json
-├── backend/
-│   ├── src/
-│   │   ├── routes/
-│   │   │   ├── crosschain.py
-│   │   │   └── user.py
-│   │   ├── models/
-│   │   ├── static/ (frontend build)
-│   │   └── main.py
-│   ├── venv/
-│   └── requirements.txt
+├── backend/           # Express.js backend
+│   ├── index.js
+│   ├── package.json
+│   └── src/static/ (frontend build)
 └── README.md
 ```
 

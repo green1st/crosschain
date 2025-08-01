@@ -28,19 +28,17 @@ function App() {
     try {
       const response = await fetch('/api/crosschain/supported-networks')
       const data = await response.json()
-      if (data.success) {
-        setNetworks(data.data)
-      }
+      setNetworks(data)
     } catch (error) {
       console.error('Failed to fetch supported networks:', error)
       // Fallback to default networks
       setNetworks([
-        { value: 'ethereum', label: 'Ethereum (ETH)', chain: 'ERC20' },
-        { value: 'bsc', label: 'Binance Smart Chain (BNB)', chain: 'BEP20' },
-        { value: 'solana', label: 'Solana (SOL)', chain: 'SPL' },
-        { value: 'polygon', label: 'Polygon (MATIC)', chain: 'Polygon' },
-        { value: 'arbitrum', label: 'Arbitrum (ARB)', chain: 'Arbitrum' },
-        { value: 'optimism', label: 'Optimism (OP)', chain: 'Optimism' }
+        { id: 'ethereum', name: 'Ethereum (ETH)', token: 'USDC (ERC20)' },
+        { id: 'binance-smart-chain', name: 'Binance Smart Chain (BNB)', token: 'USDC (BEP20)' },
+        { id: 'solana', name: 'Solana (SOL)', token: 'USDC (SPL)' },
+        { id: 'polygon', name: 'Polygon (MATIC)', token: 'USDC (Polygon)' },
+        { id: 'arbitrum', name: 'Arbitrum (ARB)', token: 'USDC (Arbitrum)' },
+        { id: 'optimism', name: 'Optimism (OP)', token: 'USDC (Optimism)' }
       ])
     }
   }
@@ -163,8 +161,8 @@ function App() {
                 </SelectTrigger>
                 <SelectContent>
                   {networks.map((network) => (
-                    <SelectItem key={network.value} value={network.value}>
-                      {network.label}
+                    <SelectItem key={network.id} value={network.id}>
+                      {network.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -208,7 +206,7 @@ function App() {
                 <div className="flex items-center justify-between text-sm">
                   <span>From: {rlusdAmount} RLUSD (XRPL)</span>
                   <ArrowRight className="h-4 w-4 text-gray-400" />
-                  <span>To: ~{rlusdAmount} USDC ({networks.find(n => n.value === selectedNetwork)?.chain})</span>
+                  <span>To: ~{rlusdAmount} {networks.find(n => n.id === selectedNetwork)?.token}</span>
                 </div>
               </div>
             )}
@@ -262,7 +260,7 @@ function App() {
                     <div className="text-sm text-green-700 space-y-1">
                       <p><strong>Original Amount:</strong> {transactionResult.original_amount} RLUSD</p>
                       <p><strong>Converted Amount:</strong> {transactionResult.converted_amount} USDC</p>
-                      <p><strong>Destination Network:</strong> {networks.find(n => n.value === transactionResult.destination_network)?.label}</p>
+                      <p><strong>Destination Network:</strong> {networks.find(n => n.id === transactionResult.destination_network)?.name}</p>
                       <p><strong>Destination Address:</strong> {transactionResult.destination_address}</p>
                       <p><strong>XRPL Transaction:</strong> {transactionResult.xrpl_transaction}</p>
                       <p><strong>Convert Order ID:</strong> {transactionResult.convert_order_id}</p>
