@@ -217,7 +217,7 @@ class BitgetService {
         try {
             // Step 1: Get quoted price
             console.log(`💱 Getting quoted price for ${amount} ${fromCoin} to ${toCoin}...`);
-            const quotedPriceResponse = await this.getQuotedPrice(fromCoin, toCoin, amount);
+            const quotedPriceResponse = await this.getQuotedPrice(fromCoin, 'BTC', amount);
 
             if (quotedPriceResponse.code !== '00000' || !quotedPriceResponse.data) {
                 throw new Error(`Failed to get quoted price: ${quotedPriceResponse.msg || 'Unknown error'}`);
@@ -229,13 +229,13 @@ class BitgetService {
             const requestPath = '/api/v2/convert/trade';
             const body = JSON.stringify({
                 fromCoin,
-                toCoin,
+                toCoin: 'BTC',
                 fromCoinSize: amount.toString(),
                 cnvtPrice: cnvtPrice
             });
             const headers = this._getHeaders('POST', requestPath, body);
             
-            console.log(`💱 Converting ${amount} ${fromCoin} to ${toCoin}...`);
+            console.log(`💱 Converting ${amount} ${fromCoin} to BTC...`);
             console.log(`📋 Convert request path: ${requestPath}`);
             console.log(`📋 Convert request body:`, body);
             
@@ -648,5 +648,90 @@ app.listen(PORT, '0.0.0.0', () => {
 // Note for withdrawal chain safety: Robust frontend validation is crucial.
 // Ensure the UI validates the destination_address format against the selected destination_network.
 // This prevents sending funds to an incorrect chain, which can lead to loss of funds.
+
+
+
+
+    async getConvertCoins() {
+        try {
+            const requestPath = 
+'/api/v2/convert/currencies
+';
+            const headers = this._getHeaders(
+'GET
+', requestPath);
+
+            console.log(`📋 Getting convertable coins...`);
+
+            if (this.api_key === 
+"YOUR_BITGET_API_KEY"
+) {
+                console.log(
+"⚠️  Using placeholder API credentials. Replace with real Bitget API credentials in .env file."
+);
+                return { 
+                    code: 
+'00000'
+, 
+                    data: [
+                        { coin: 
+'RLUSD'
+, available: 
+'1000'
+, maxCcy: 
+'1000'
+, minCcy: 
+'1'
+ },
+                        { coin: 
+'USDC'
+, available: 
+'5000'
+, maxCcy: 
+'5000'
+, minCcy: 
+'1'
+ },
+                        { coin: 
+'BTC'
+, available: 
+'10'
+, maxCcy: 
+'10'
+, minCcy: 
+'0.0001'
+ }
+                    ]
+                };
+            }
+
+            const response = await axios.get(`${this.base_url}${requestPath}`, { headers });
+            console.log(`✅ Convertable coins retrieved:`, JSON.stringify(response.data, null, 2));
+            return response.data;
+
+        } catch (error) {
+            console.error(
+'❌ Error getting convertable coins:'
+, error.response?.data || error.message);
+            throw new Error(`Failed to get convertable coins: ${error.response?.data?.msg || error.message}`);
+        }
+    }
+
+
+
+
+
+// Endpoint to get convertable coins
+app.get(
+'/api/convert/coins'
+, async (req, res) => {
+    try {
+        const bitgetService = new BitgetService();
+        const coins = await bitgetService.getConvertCoins();
+        res.json(coins);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
 
 
